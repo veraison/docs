@@ -1,7 +1,7 @@
 # AMD SEV-SNP Attestation Details
 
-The purpose of this document is to explain AMD SEV-SNP attestation and how
-its attestation scheme is supported in Veraison.
+This document explains AMD SEV-SNP attestation and how Veraison verifies and
+appraises SEV-SNP evidence.
 
 ## Introduction
 
@@ -327,7 +327,7 @@ and the [report-to-CoMID mapping][report-to-comid].
 | `6`, `7` | `CURRENT_TCB`, `PLATFORM_INFO` | Skipped |
 | `640` | `REPORT_DATA` | Skipped here; checked against the nonce during integrity verification |
 | `641` | `MEASUREMENT` | Compares digests if referenced; also used for reference lookup |
-| `642`, `643`, `644` | `HOST_DATA`, `ID_KEY_DIGEST`, `AUTHOR_KEY_DIGEST` | Compares raw bytes if referenced and present |
+| `642`, `643`, `644` | `HOST_DATA`, `ID_KEY_DIGEST`, `AUTHOR_KEY_DIGEST` | Compares raw bytes when referenced; if the converter omitted an all-zero field, the triple fails because the field is absent |
 | `645`, `646` | `REPORT_ID`, `REPORT_ID_MA` | Skipped |
 | `647` | `REPORTED_TCB` | Requires each compared TCB component to meet the reference minimum |
 | `648`, `649`, `650` | CPU family, model, stepping | Compares raw bytes if referenced; emitted for report version 3 and later |
@@ -365,7 +365,7 @@ fields, runtime software, or certificate revocation have been evaluated.
 
 The [AMD firmware ABI][amd-abi] distinguishes the currently running TCB,
 the committed TCB, the TCB reported for endorsement-key purposes, and the
-committed TCB recorded when a guest was launched or imported. Updating platform
+current TCB recorded when a guest was launched or imported. Updating platform
 firmware does not by itself prove that an existing guest was launched under
 the new TCB.
 
@@ -379,7 +379,10 @@ chains, VCEKs for specific hardware/TCB combinations, and CRLs. Those retrieval
 and refresh operations must be arranged outside the current scheme's
 verification call. Its non-fatal handling of `LAUNCH_TCB` also means that a
 requirement to reject guests launched under an older TCB needs additional
-enforcement.
+enforcement. Specifically, when a reference supplies `LAUNCH_TCB`, the matcher
+compares that reference value against the report's `REPORTED_TCB`, rather than
+its `LAUNCH_TCB`, and only logs a shortfall. It therefore does not enforce a
+minimum launch TCB.
 
 ## Implementation Boundaries and Open Questions
 
@@ -400,8 +403,16 @@ enforcement.
   Support for other product-specific TCB layouts requires checking both the
   pinned library and the matcher. Launch-TCB shortfalls do not fail appraisal.
 * **Certificate/report consistency:** the scheme calls the library's
-  `verify.SnpAttestation`, not its separate `validate` policy API. Additional
-  checks supplied by that API must not be assumed to run here.
+  `verify.SnpAttestation`, not its separate `validate.SnpAttestation` policy
+  API. The latter can enforce a minimum guest SVN, reported TCB, and launch
+  TCB; guest policy, VMPL, platform-feature, firmware-version,
+  mitigation-vector, and verbatim field expectations; trusted ID and author
+  keys; and optional certificate table entries. It also checks that
+  `REPORTED_TCB` matches the endorsement certificate's TCB, that the
+  certificate TCB does not exceed `CURRENT_TCB`, that `COMMITTED_TCB` and
+  `CURRENT_TCB` have an allowed relationship, and that a nonzero VCEK
+  `CHIP_ID` matches the certificate's hardware ID. These checks must not be
+  assumed to run here.
 * **Reference completeness:** profile validation checks measurement-key types,
   but does not require a particular set of measurements. Reference authors
   must include every constraint they intend the matcher to enforce, while
