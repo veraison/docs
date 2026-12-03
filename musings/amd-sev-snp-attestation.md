@@ -52,9 +52,7 @@ as an identity for its workload.
 
 `FAMILY_ID`, `IMAGE_ID`, and `GUEST_SVN` provide guest identity and version
 information. `ID_KEY_DIGEST` and `AUTHOR_KEY_DIGEST` can identify keys associated
-with the guest's identity block. `HOST_DATA` is supplied by the host; a signed
-copy authenticates the reported bytes without making the host's choice of
-those bytes trustworthy by itself.
+with the guest's identity block. `HOST_DATA` is chosen by the host to provide potential additional information. Its inclusion in the attestation report authenticates the data without making the host's selection of those bytes trustworthy in and of itself.
 
 `REPORT_DATA` is a separate, 64-byte guest-supplied field. In this Veraison
 implementation it contains the session nonce and binds the report to a
