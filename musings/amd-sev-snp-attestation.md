@@ -52,12 +52,14 @@ as an identity for its workload.
 
 `FAMILY_ID`, `IMAGE_ID`, and `GUEST_SVN` provide guest identity and version
 information. `ID_KEY_DIGEST` and `AUTHOR_KEY_DIGEST` can identify keys associated
-with the guest's identity block. `HOST_DATA` is chosen by the host to provide potential additional information. Its inclusion in the attestation report authenticates the data without making the host's selection of those bytes trustworthy in and of itself.
-
-`REPORT_DATA` is a separate, 64-byte guest-supplied field. In this Veraison
-implementation it contains the session nonce and binds the report to a
-particular challenge. These fields are decoded by [`go-sev-guest`][guest-abi]
-and mapped into CoMID measurements by [`go-gen-ref`][report-to-comid].
+with the guest's identity block. `HOST_DATA` is chosen by the host to provide
+potential additional information. Its inclusion in the attestation report
+authenticates the data without making the host's selection of those bytes
+trustworthy in and of itself. `REPORT_DATA` is a separate, 64-byte
+guest-supplied field. In this Veraison implementation it contains the session
+nonce and binds the report to a particular challenge. These fields are decoded
+by [`go-sev-guest`][guest-abi] and mapped into CoMID measurements by
+[`go-gen-ref`][report-to-comid].
 
 ## Attestation Report and Signing
 
@@ -120,10 +122,9 @@ certificate to use. The verifier must establish trust independently of the
 certificates supplied with the report. See the [KDS specification][amd-kds]
 and [`go-sev-guest` certificate verification][guest-verify].
 
-Veraison's integrity checker has branches for both signing keys. Its
-certificate-chain representation uses the `AskCert` slot for the intermediate
-certificate, including ASVK on the VLEK path. There is a separate VLEK claim
-conversion limitation in the pinned dependency, described below.
+Veraison handles the ASVK intermediate certificate on the VLEK path. The
+end-to-end VLEK limitation in the pinned claim converter is described under
+[Implementation Boundaries and Open Questions](#implementation-boundaries-and-open-questions).
 
 ## Evidence Transport in Veraison
 
@@ -135,9 +136,9 @@ The [`SEVSNP` scheme descriptor][scheme] advertises three evidence media types:
 | `application/vnd.veraison.tsm-report+json` | JSON-encoded TSM report |
 | `application/eat+cwt; eat_profile="tag:github.com,2025:veraison/ratsd/cmw"` | The implementation's RATSd wrapper containing a CMW collection |
 
-For the RATSd media type, `parseEvidence` actually expects a JSON object with a
-`cmw` string. It decodes that string using standard Base64, parses the decoded
-CMW JSON, and selects the `tsm-report` item. That item's media type must be
+For the RATSd media type, the payload is a JSON object containing a `cmw`
+string encoded with standard Base64. The decoded CMW JSON must contain a
+`tsm-report` item whose media type is
 `application/vnd.veraison.tsm-report+json`. The advertised media type should
 therefore not be taken as support for arbitrary CBOR Web Tokens.
 
@@ -147,11 +148,10 @@ All three media types hold a TSM report containing:
 * `auxblob`: a certificate table carrying ARK, the appropriate intermediate,
   and a VCEK or VLEK certificate. The table is required by this scheme.
 
-The scheme's `readCert` helper expects PEM certificates in that table and
-converts them to DER for the verification library. A bare SNP report, or a
-certificate table containing DER certificates only, does not satisfy this
-implementation's input contract. The services repository includes
-[evidence fixtures and a submission script][evidence-fixtures].
+Certificate entries in that table may use PEM or DER encoding. A bare SNP
+report without the certificate table does not satisfy the scheme's input
+contract. The services repository includes [evidence fixtures and a submission
+script][evidence-fixtures].
 
 ## Trust Anchors and Reference Values
 
@@ -228,22 +228,24 @@ fixture selects:
 ```
 
 These names select a provisioned record; they do not establish trust. During
-integrity verification the supplied ARK bytes must match the provisioned
-certificate bytes exactly, including their PEM representation. The provisioned
-key must be a single `pkix-base64-cert` at this stage, even though the profile's
-validation also permits certificate-path values.
+integrity verification the ARK supplied with the evidence must be the same
+certificate as the provisioned ARK, regardless of its PEM or DER encoding. The
+provisioned key must be a single `pkix-base64-cert` at this stage, even though
+the profile's validation also permits certificate-path values.
 
-`go-sev-guest` then verifies the certificate chain using its AMD root checks.
-The scheme uses the library's AMD roots with and currently does not support overwrites with arbitrary provisioned CAs. The [trust-anchor fixture][ta-fixture] illustrates the
-CoMID `attester-verification-keys` triple used here.
+The scheme uses the AMD roots provided by `go-sev-guest` and currently does not
+support overriding them with arbitrary provisioned CAs. The
+[trust-anchor fixture][ta-fixture] illustrates the CoMID
+`attester-verification-keys` triple used here.
 
 ### Reference Value Selection
 
-`ExtractClaims` decodes the report, converts it to a CoMID, and wraps it in an
-unsigned CoRIM-shaped claims map. This is an internal representation of
-evidence; it does not make the evidence an independently trusted endorsement.
+The evidence claims are produced by decoding the report, converting it to a
+CoMID, and wrapping it in an unsigned CoRIM-shaped claims map. This is an
+internal representation of evidence; it does not make the evidence an
+independently trusted endorsement.
 
-`GetReferenceValueIDs` combines the converted environment's class OID with the
+Reference-value lookup combines the converted environment's class OID with the
 launch digest from measurement key `641`. The latter becomes the lookup
 environment's byte-string `instance`. In the VCEK fixture this is:
 
