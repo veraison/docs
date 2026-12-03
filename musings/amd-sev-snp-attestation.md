@@ -310,7 +310,7 @@ comments identify AMD KDS rate limits as the reason for disabling online work.
 
 ### Comparing Reference Values
 
-`AppraiseClaims` tries the retrieved reference-value triples in turn and
+The appraisal logic tries the retrieved reference-value triples in turn and
 accepts the first matching triple. Within a triple, the matcher iterates over
 the reference measurements; it does not require every evidence measurement
 to have a reference. The following summarizes [`tryMatchEvidence`][scheme]
