@@ -141,7 +141,7 @@ CMW JSON, and selects the `tsm-report` item. That item's media type must be
 `application/vnd.veraison.tsm-report+json`. The advertised media type should
 therefore not be taken as support for arbitrary CBOR Web Tokens.
 
-All three paths produce a TSM report containing:
+All three media types hold a TSM report containing:
 
 * `outblob`: the binary SNP attestation report.
 * `auxblob`: a certificate table carrying ARK, the appropriate intermediate,
