@@ -234,8 +234,7 @@ key must be a single `pkix-base64-cert` at this stage, even though the profile's
 validation also permits certificate-path values.
 
 `go-sev-guest` then verifies the certificate chain using its AMD root checks.
-The scheme does not set `TrustedRoots` to replace the library's roots with an
-arbitrary provisioned CA. The [trust-anchor fixture][ta-fixture] illustrates the
+The scheme uses the library's AMD roots with and currently does not support overwrites with arbitrary provisioned CAs. The [trust-anchor fixture][ta-fixture] illustrates the
 CoMID `attester-verification-keys` triple used here.
 
 ### Reference Value Selection
