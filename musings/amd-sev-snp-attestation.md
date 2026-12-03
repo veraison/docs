@@ -214,7 +214,7 @@ implementation, not conformance to the newer draft.
 
 ### Trust Anchor Selection
 
-`GetTrustAnchorIDs` reads the supplied ARK certificate and constructs a CoMID
+The scheme reads the supplied ARK certificate and constructs a CoMID
 environment from its subject organization and common name. The supplied Genoa
 fixture selects:
 
