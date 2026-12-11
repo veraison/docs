@@ -4,6 +4,7 @@
 # extension) to the API variable.  A "check_<YAML module>" target is
 # automatically constructed and appended to the top level "check" goal.
 API := policy
+API += endorsements
 
 CMD := openapi-spec-validator
 

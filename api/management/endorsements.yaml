@@ -1,0 +1,154 @@
+openapi: '3.0.0'
+
+info:
+  title: Endorsements Management
+  description: Veraison endorsements management specification
+  version: '1.0.0alpha'
+
+servers:
+  - url: 'https://veraison.example/management/v1'
+
+paths:
+  /endorsements/delete:
+    post:
+      summary: Delete the endorsements specified by an endorsement query.
+      description: >
+        Deletes endorsements selected by a CBOR-encoded endorsement query.
+        The granularity of deletion is CoRIM. Each CoRIM MUST be revoked 
+        prior to deletion. 
+        The operation is idempotent and atomic, i.e., if any CoRIM found in
+        the store cannot be deleted, then nothing is deleted.
+      operationId: deleteEndorsements
+      parameters:
+        - name: dry-run
+          in: query
+          description: >
+            Dry run the deletion request without actually deleting anything.
+            When true, it mimics the deletion request and response.
+          required: false
+          schema:
+            type: boolean
+            default: false
+        - name: Prefer
+          in: header
+          description: >
+            Use `Prefer: respond-async` to specify preference for asynchronous
+            processing. The server may still process & respond synchronously.
+          required: false
+          schema:
+            type: string
+            example: respond-async
+      requestBody:
+        required: true
+        content:
+          application/vnd.veraison.endorsement-query-v1+cbor:
+            schema:
+              $ref: '../endorsement-provisioning/schemas/components.yaml#/components/schemas/ELMQuery'
+      responses:
+        '200':
+          description: >
+            The specified CoRIM(s) are no longer in the store. CoRIMs that were not
+            found in the store are ignored. The response body MUST contain a list
+            of CoRIM IDs that were actually deleted.
+          content:
+            application/vnd.veraison.endorsement-management-result+json:
+              schema:
+                $ref: './schemas/components.yaml#/components/schemas/EndorsementManagementResult'
+            application/vnd.veraison.endorsement-management-result+cbor:
+              schema:
+                $ref: './schemas/components.yaml#/components/schemas/EndorsementManagementResultCBOR'
+        '201':
+          description: >
+            The request is received and will be processed asynchronously. A new session 
+            resource is created and its URL is returned in the Location header.  
+            The resource will be kept alive until `expiry`.
+          headers:
+            Location:
+              schema:
+                type: string
+                format: uri
+              description:
+                URL of the newly created session resource to be used in
+                subsequent status check. (The current content of the
+                resource is returned in the response body.)
+          content:
+            application/vnd.veraison.endorsement-management-result+json:
+              schema:
+                $ref: './schemas/components.yaml#/components/schemas/EndorsementManagementResult'
+            application/vnd.veraison.endorsement-management-result+cbor:
+              schema: 
+                $ref: './schemas/components.yaml#/components/schemas/EndorsementManagementResultCBOR'
+        '409':
+          description: >
+            Some or all of the specified CoRIM(s) are in an unrevoked state. The CoRIMs
+            that are to be deleted must be revoked beforehand. Deletion is not possible
+            otherwise. The response SHOULD contain the list of conflicting CoRIM ID(s).
+          content:
+            application/vnd.veraison.endorsement-management-result+json:
+              schema:
+                $ref: './schemas/components.yaml#/components/schemas/EndorsementManagementResult'
+            application/vnd.veraison.endorsement-management-result+cbor:
+              schema:
+                $ref: './schemas/components.yaml#/components/schemas/EndorsementManagementResultCBOR'
+        default:
+          $ref: './schemas/components.yaml#/components/responses/Error'
+
+  /endorsements/sessions/{SessionID}:
+    get:
+      description: >
+        Retrieve the endorsement management session resource.
+      operationId: getEndorsementSession
+      parameters:
+        - $ref: '#/components/parameters/SessionID'
+      responses:
+        '200':
+          description: >
+            The endorsement management operation session resource.
+          content:
+            application/vnd.veraison.endorsement-management-result+json:
+              schema:
+                $ref: './schemas/components.yaml#/components/schemas/EndorsementManagementResult'
+            application/vnd.veraison.endorsement-management-result+cbor:
+              schema:
+                $ref: './schemas/components.yaml#/components/schemas/EndorsementManagementResultCBOR'
+        '404':
+          description: >
+            The session resource doesn't exist.
+          content:
+            application/problem+json:
+              schema:
+                $ref: './schemas/components.yaml#/components/schemas/Problem'
+        default:
+          $ref: './schemas/components.yaml#/components/responses/Error'
+
+security:
+- keycloak: []
+- basic: []
+
+components:
+  parameters:
+    SessionID:
+      name: SessionID
+      in: path
+      description: >
+        A session identifier for polling the status of endorsement management operation.
+      required: true
+      schema:
+        type: string
+
+  securitySchemes:
+    basic:
+      type: http
+      scheme: basic
+      description: >
+        Basic HTTP auth. The user must have the `manager` role. This auth scheme MUST
+        only be used over TLS.
+    keycloak:
+      type: oauth2
+      description: >
+        Keycloak-issued bearer token is required. Role-based access. The management
+        API requires the `manager` role in the `veraison` realm.
+      flows:
+        password:
+          tokenUrl: https://keycloak.example/realms/veraison/protocol/openid-connect/token
+          scopes: {}

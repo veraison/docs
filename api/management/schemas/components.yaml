@@ -88,6 +88,93 @@ components:
             the problem.  It may or may not yield further information if
             dereferenced.
           example: https://veraison.example/v1/problems/404
+
+    CorimID:
+      type: string
+      description: >
+        A CoRIM identifier.
+        See: https://www.ietf.org/archive/id/draft-ietf-rats-corim-12.html#name-corim-identifier
+      example: corim-acme-gizmo-1.0.0
+
+    EndorsementManagementResult:
+      type: object
+      required:
+        - operation
+        - status
+        - dry-run
+        - affected
+      properties:
+        operation:
+          type: string
+          enum:
+            - delete
+          description: >
+            The operation which was requested on the endorsements. It SHOULD
+            be kept in sync with the API endpoint name. For example, "delete"
+            for a request sent at /endorsements/delete.
+        status:
+          type: string
+          enum:
+            - processing
+            - success
+            - failed
+          description: >
+            The current status of the request at the time of response. A status
+            of `processing` reflects that the endorsement query/operation is in
+            progress. `success` means that the operation has finished successfully.
+            `failed` represents operation failure.
+        dry-run:
+          type: boolean
+          description: >
+            Whether the operation is a dry-run. If `true`, it means nothing has
+            changed in the endorsement store.
+        affected:
+          type: array
+          items:
+            $ref: '#/components/schemas/CorimID'
+          description: >
+            List of CoRIM ID(s) that were affected by the operation.
+        conflicting:
+          type: array
+          items:
+            $ref: '#/components/schemas/CorimID'
+          description: >
+            List of CoRIM ID(s) that are in a state conflict and cannot be deleted.
+        expiry:
+          type: string
+          format: date-time
+          description: >
+            Time [UTC] [RFC3339] at which this session resource expires and may no
+            longer exist. Present only on asynchronous results. The client MUST
+            assume the session resource is garbage-collected at this time.
+          example: '2026-12-31T12:00:00Z'
+        details:
+          type: string
+          description: >
+            Human-readable information about the operation. When `status` is
+            `failed`, it MUST describe the error. It MAY also carry other
+            information about the operation in any status.
+          example: deletion failed due to an internal store error; nothing was deleted
+
+    EndorsementManagementResultCBOR:
+      type: string
+      format: binary
+      description: >
+        CBOR-encoded endorsement management result. It carries the same fields as
+        EndorsementManagementResult, using integer map keys:
+
+          endorsement-management-result = {
+            &(operation: 0) => tstr
+            &(status: 1) => tstr
+            &(dry-run: 2) => bool
+            &(affected: 3) => [ * corim-id ]
+            ? &(conflicting: 4) => [ * corim-id ]
+            ? &(expiry: 5) => tdate
+            ? &(details: 6) => tstr
+          }
+
+          corim-id = $corim-id-type-choice ; from CoRIM
+
   responses:
     Error:
       description: >
@@ -96,6 +183,3 @@ components:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/Problem'
-
-
-
